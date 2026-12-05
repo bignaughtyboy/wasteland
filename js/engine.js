@@ -1,4 +1,3 @@
-// ===== 게임 엔진: 데이터(data/*.js)를 읽어 동작합니다. 콘텐츠는 data만 고치면 됩니다. =====
 (() => {
 const D = window.GAME_DATA, $ = s => document.querySelector(s);
 const SND = window.Sound || { play(){}, set(){}, on:true };
