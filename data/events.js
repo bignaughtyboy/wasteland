@@ -1,11 +1,4 @@
 // 이벤트 종류
-//   S(...) 스토리  : 조건이 맞으면 일정 확률(chance)로만 나옵니다. 지역 해금과 큰 줄거리를 담당.
-//   O(...) 일회성  : 한 번 보면 끝나는 사건 (가중치 weight로 뽑힘).
-//   R(...) 반복    : 몇 번이든 다시 나오는 "지역 일거리". 선택 결과가 roll(주사위)로 매번 달라집니다.
-// 공통 필드: id, place, title, text(빈 줄마다 한 장면), low(정신력이 낮을 때 대신 쓰는 글), choices, req
-//   req: { flags:[], notFlags:[], done:[이벤트id], items:[], anyItems:[], san:[최소,최대], day:[최소,최대] }
-// 선택지 c(글, 결과, req)  결과: { t, hp, san, give:[], take:[], set:{}, unlock:[지역id], ending:"엔딩id" }
-//   roll([가중치, 결과], ...) 를 결과 자리에 쓰면 그 중 하나가 확률대로 나옵니다.
 const c = (text, result, req) => ({ text, result, req });
 const roll = (...o) => ({ roll: o });
 const S = (id, place, title, text, choices, o = {}) => ({ id, place, type: "story", chance: o.chance || 0.35, req: o.req, title, text, textLow: o.low, choices });
