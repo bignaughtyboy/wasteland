@@ -111,7 +111,7 @@ window.GAME_DATA = {
     20: "스무 날. 아직 살아 있다. 그것만으로도 충분히 놀라운 일이다."
   },
   invSlots: 20,   // 가방에 표시되는 칸 수 (5칸씩 한 줄)
-  // use: 가방에서 사용할 때의 효과 / img: "assets/items/파일.png" 를 넣으면 스케치 아이콘 대신 이 이미지를 사용
+  // use: 가방에서 사용할 때의 효과 / img: "assets/items/파일.png" 를 넣으면 스케치 아이콘 대신 이 이미지를 사용 쓸모없는 아이템 정리 필요**
   items: {
     bandage:   { name: "붕대",        desc: "상처를 감는다. 체력 +3", use: { hp: 3 } },
     medicine:  { name: "치료제",      desc: "유통기한이 지난 약. 체력 +5", use: { hp: 5 } },
