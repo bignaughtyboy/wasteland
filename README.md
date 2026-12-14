@@ -3,9 +3,13 @@
 > **결정이 기록되고, 기록이 되돌아오는** 텍스트 탐험·생존 RPG
 > 낡은 종이에 그린 흑백 스케치 UI · 순수 HTML/CSS/JavaScript · 설치 없이 브라우저에서 바로 플레이
 
-**▶ 플레이**: _(GitHub Pages 주소를 여기에 넣으세요)_  ·  **영상/GIF**: _(오프닝 → 쪽지 → 민재 재회 → 엔딩 회고 30초)_
+**▶ 플레이**: https://bignaughtyboy.github.io/wasteland/
 
-<!-- 스크린샷: 오프닝 / 가방의 "내가 한 일" / 엔딩 회고 / 지도 -->
+![오프닝 플레이 영상](assets/demo/opening.gif)
+
+<sub>오프닝: 벙커 문 앞의 첫 결정 → 손글씨 쪽지가 가방에 기록됨 → 첫 탐험에서 시간이 흐르는 연출 (고화질 mp4: `assets/demo/opening.mp4`)</sub>
+
+<!-- 추가 예정 스크린샷: 가방의 "내가 한 일" / 엔딩 회고 -->
 
 ---
 
@@ -101,7 +105,7 @@ js/sound.js           효과음 · 사운드 설정
 data/world.js         지역 · 장소 · 아이템 · 엔딩 · 시간대 문구
 data/events.js        기본 이벤트와 인물 이야기
 data/decisions.js     결정 시스템: 기록 · 변주 · 메아리 · 갈림 · 오프닝 · 신규 엔딩
-assets/               지도·엔딩 이미지
+assets/               지도·엔딩 이미지, 데모 영상(assets/demo)
 ```
 
 로컬 실행: 저장소를 받아 `index.html`을 브라우저로 열면 됩니다(서버 불필요).
