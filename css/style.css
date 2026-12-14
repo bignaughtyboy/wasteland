@@ -1,3 +1,4 @@
+/* ===== WASTELAND UI: 어두운 책상 위의 낡은 지도와 탐험 노트 ===== */
 :root{
   --ink:#2b2a27; --ink2:#6a685f; --paper:#d8d5ca; --paper2:#e6e3d9; --line:rgba(43,42,39,.28);
   --rust:#8b3a2b; --steel:#4d6071; --blue:#a9b9c6;
@@ -14,6 +15,7 @@ button:hover:not(:disabled){background:rgba(43,42,39,.1)}
 button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible{outline:2px dashed currentColor;outline-offset:3px}
 
+/* ---------- 타이틀 ---------- */
 #title{position:fixed;inset:0;z-index:50;isolation:isolate;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;color:#ecebe6}
 #title::before{content:"";position:absolute;inset:0;z-index:-2;background:url(../assets/world/main_map_01.jpg) center/cover;filter:grayscale(1) contrast(1.1) brightness(.5) blur(1.5px)}
 #title::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,rgba(20,20,18,.15),rgba(10,10,9,.88))}
@@ -28,6 +30,7 @@ button:focus-visible{outline:2px dashed currentColor;outline-offset:3px}
 .ver{position:absolute;bottom:18px;color:#8d8c87;font-size:12px;letter-spacing:.1em}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
+/* ---------- 게임 화면 ---------- */
 #app{width:min(100vw,900px);min-height:100vh;padding:10px 14px 16px;display:flex;flex-direction:column;align-items:center}
 header{width:var(--mapw);display:flex;justify-content:space-between;align-items:center;padding:2px 2px 10px}
 #logo{font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:.16em;margin:0;color:#e6e3d8;text-shadow:0 1px 0 #000}
@@ -43,6 +46,7 @@ header nav button:hover:not(:disabled){background:none;color:#fff;border-bottom-
   background:rgba(32,31,28,.9);color:#ece9de;border:1.5px solid #ece9de;box-shadow:0 0 0 1.5px rgba(32,31,28,.9),0 4px 10px rgba(0,0,0,.45);border-radius:2px 8px 3px 9px}
 #map-title:empty{display:none}
 
+/* 지도 위 이름표: 표지판 + 끝이 위치를 가리킴 */
 #nodes .node{position:absolute;margin:0;padding:0;border:0;background:none;border-radius:0;transform:translate(-50%,calc(-100% - 10px));z-index:3;cursor:pointer;transition:transform .15s}
 #nodes .node:hover:not(:disabled){transform:translate(-50%,calc(-100% - 14px))}
 .node .sign{position:relative;display:flex;align-items:center;gap:8px;padding:5px 14px 5px 7px;white-space:nowrap;text-align:left;
@@ -69,6 +73,7 @@ header nav button:hover:not(:disabled){background:none;color:#fff;border-bottom-
   box-shadow:0 0 0 1.5px rgba(32,31,28,.92),0 4px 10px rgba(0,0,0,.45);letter-spacing:.1em}
 #btn-back:hover:not(:disabled){background:#ece9de;color:var(--ink);border-color:var(--ink)}
 
+/* 탐험 노트(상태창): 심장(체력) · 눈(정신력) */
 #status{width:var(--mapw);margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;padding:14px 18px;position:relative;
   background:var(--noise),linear-gradient(#e2dfd4,#d5d2c6);box-shadow:0 8px 24px rgba(0,0,0,.55);border-radius:1px 3px 2px 4px}
 #status::before{content:"";position:absolute;inset:5px;border:1px solid var(--line);pointer-events:none}
@@ -534,3 +539,14 @@ body.tod-night .node .sign{box-shadow:0 0 14px rgba(240,192,96,.35)}
 .art .tm{position:absolute;right:10px;top:10px;z-index:2;padding:1px 9px;font-family:"Gaegu","Nanum Pen Script",cursive;font-size:16px;font-weight:700;color:#ece9de;background:rgba(20,19,17,.72);border:1px solid rgba(236,233,222,.4)}
 .dawn-art{background:linear-gradient(#27324d,#c9a98a 78%,#6d5b4a)}
 @media(max-width:600px){#clock{padding:3px 10px 3px 4px;gap:5px}#clock svg{width:34px;height:34px}#clock #ck-time{font-size:20px}#clock #ck-day{font-size:13px}}
+
+/* ---------- v7: 결정 기록 ---------- */
+#sheet.bag .deeds{margin:12px 0 4px;padding:10px 14px;border:1px dashed rgba(236,233,222,.35);background:rgba(236,233,222,.05);font-family:"Gaegu","Nanum Pen Script",cursive}
+#sheet.bag .deeds h3{margin:0 0 6px;font-size:20px;font-weight:700;color:#e8a35c}
+#sheet.bag .deeds p{margin:2px 0;font-size:18px;line-height:1.35;color:#e6dfcc}
+#sheet.bag .deeds p.empty{color:#a39e8f}
+#sheet.bag .deeds .mks{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px;font-size:15px;letter-spacing:.08em;color:#b9b3a0}
+#sheet.bag .deeds .mk em{font-style:normal;margin-right:5px;color:#e8a35c;letter-spacing:0}
+.e-dsep{margin-top:22px}
+.e-deeds p{margin:6px 0;font-family:"Gaegu","Nanum Pen Script",cursive;font-size:21px;color:#e9dcc0;text-align:center}
+.e-deeds p::before{content:"“ ";opacity:.6}.e-deeds p::after{content:" ”";opacity:.6}
