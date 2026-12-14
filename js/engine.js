@@ -369,7 +369,7 @@ function choose(e, c, art, cont, rid0){
   if(r.hp) S.hp = clamp(S.hp + r.hp);
   if(r.san) S.san = clamp(S.san + r.san);
   (r.take||[]).forEach(i => { const k = S.inv.indexOf(i); if(k>=0) S.inv.splice(k,1); });
-  r = Object.assign({}, r, { give: (r.give||[]).filter(i => !(D.items[i].clue && (S.inv.includes(i) || (D.items[i].until && S.done[D.items[i].until])))) });   // 단서는 한 번만 얻고, 이미 쓸모를 다한 단서는 다시 얻지 않는다
+  r = Object.assign({}, r, { give: (r.give||[]).filter(i => !(D.items[i].clue && (S.inv.includes(i) || spent(D.items[i])))) });   // 단서는 한 번만 얻고, 이미 쓸모를 다한 단서는 다시 얻지 않는다
   r.give.forEach(i => S.inv.push(i));
   const amb = ambient(e, r);
   pruneClues().forEach(nm => amb.push([`다 쓴 단서를 정리했다 · ${nm}`, false]));
@@ -387,10 +387,12 @@ function choose(e, c, art, cont, rid0){
     $("#next").onclick = () => (cont && !r.ending && S.hp > 0 && S.san > 0) ? cont() : afterEvent(r.ending);
   } });
 }
+// until 은 사건 id 하나 또는 배열(경로가 갈리는 경우, 어느 쪽이든 끝나면 쓸모를 다한다)
+const spent = it => !!it.until && [].concat(it.until).some(id => S.done[id]);
 // 단서는 item.until(그 단서가 가리키던 사건)이 끝나면 쓸모를 다한 것으로 보고 가방에서 치운다.
 function pruneClues(){
   const gone = [];
-  S.inv = S.inv.filter(i => { const it = D.items[i]; if(it && it.until && S.done[it.until]){ gone.push(it.name); return false; } return true; });
+  S.inv = S.inv.filter(i => { const it = D.items[i]; if(it && spent(it)){ gone.push(it.name); return false; } return true; });
   return gone;
 }
 // 후반 지역의 환경 피해: world.js 의 ambient 설정대로 탐험 때마다 확률적으로 체력·정신력이 깎인다.
