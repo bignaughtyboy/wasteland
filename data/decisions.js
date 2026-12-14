@@ -26,7 +26,7 @@
 //   D10 방송국 명단(city_s2)        진실+2 → 제어실 선택지, 엔딩 회고
 //   D11 해솔·박 노인                온정/냉정 → hs_*, 제어실 암호(core_code)
 //   D12 누적 성향                   온정 4+ / 냉정 4+ / 진실 4+ → 제어실에 새 엔딩 선택지(열린 손 / 강철의 의지 / 열린 기록), 메아리 echo_warm / echo_cold
-//  경로 갈림: 호수(램프 켜기 / 깨뜨리기), 신도시(방송국→시청 / 암시장), 산악(케이블카 / 산장 갱도)
+//  경로 갈림: 구도심(병원 서고 / 주택 대피소), 산업지대(정문 수문 / 제련소 냉각수로), 호수(램프 켜기 / 깨뜨리기), 신도시(방송국→시청 / 암시장), 산악(케이블카 / 산장 갱도)
 // ============================================================================
 (function(){
   const G = window.GAME_DATA, rebalance = G.rebalance;
@@ -122,6 +122,37 @@
         C("불빛 없이 벽을 짚고 올라간다.", { t: "어둠이 눈을 눌러 온다. 몇 번을 부딪히고 미끄러졌는지 모른다. 출구에 닿았을 때는 무릎과 팔꿈치가 온통 멍이다.", hp: -2, san: -2, set: { cable_ok: 1 } })
       ], { chance: 0.5, req: { done: ["mtn_s1"], notFlags: ["cable_ok"] } });
     EV.push(mall, shaft);
+
+    // 구도심 — 병원 지하 서고(경로 A) / 주택 지하 대피소(경로 B). 어느 쪽이든 지하철 관제실로 이어진다.
+    req("s2_records", { notFlags: ["old_b"] });
+    req("s3_control", { done: undefined, anyFlags: ["knowsLab"] });
+    const shelter = E("old_s2b", "house", "주택 지하의 대피소",
+      "버려진 주택의 부엌 바닥에 반쯤 열린 해치가 있다. 사다리를 내려가자 좁은 지하 대피소다. 벽에는 이웃들이 돌려 쓴 달력이 붙어 있고, 마지막 칸에는 이렇게 적혀 있다. ‘관제실 쪽 철문이 열렸다. 가지 마라.’\n\n선반 위의 노트에서 손때 묻은 책장이 저절로 한 장 넘어간다.",
+      [
+        C("노트를 끝까지 읽는다.", { t: "노트에는 대피소 사람들이 지하철 관제실에서 들은 소리, 터널 끝의 불빛, 그리고 하나씩 사라진 이웃의 이름이 적혀 있다. 마지막 장 아래에 연필로 그린 약도가 있다. 지하철 승강장 끝, 철문.\n\n읽는 동안 몇 번이나 노트를 덮고 싶었다.", san: -1, give: ["note"], mark: { truth: 1 }, deed: "버려진 주택 지하에서 이웃들이 남긴 노트를 끝까지 읽었다.", dw: 2, clue: "clue_oldmap", set: { knowsLab: 1, old_b: 1 } }),
+        C("남은 비상식량만 챙기고 나온다.", { t: "선반의 통조림을 가방에 담는다. 약도 한 장이 노트에서 떨어져 나와 발치로 흘렀다. 집어 들 생각은 없었는데 이미 주머니 속이다.", give: ["can"], clue: "clue_oldmap", set: { knowsLab: 1, old_b: 1 } }),
+        C("구석의 기척을 향해 다가간다.", { roll: [
+          [3, { t: "담요 아래 노인이 웅크리고 있다. 말없이 물병을 내밀고 손가락으로 위쪽을 가리킨다. “관제실… 철문은 안 잠겼다네. 하지만 불은 들고 가게.”", san: 1, give: ["water"], mark: { warm: 1 }, clue: "clue_oldmap", set: { knowsLab: 1, old_b: 1 } }],
+          [2, { t: "그림자가 움직인다. 쥐 떼가 선반 뒤에서 쏟아져 나와 발목을 스친다. 서둘러 올라오다 해치에 머리를 부딪혔다.", hp: -1, clue: "clue_oldmap", set: { knowsLab: 1, old_b: 1 } }]] })
+      ], { chance: 0.45, req: { done: ["s1_radio"], notFlags: ["knowsLab"] } });
+    // 산업지대 — 정문 수문(경로 A: 변전소·출입증·수문) / 제련소 냉각수로(경로 B). 수문이 열리면 반대쪽 길은 닫힌다.
+    req("ind_s4", { notFlags: ["gate_open"] }); req("ind_s2", { notFlags: ["gate_open"] }); req("ind_s3", { notFlags: ["gate_open"] });
+    const coolant = E("ind_s4b", "smelter", "제련소 냉각수로",
+      "제련소 뒤편에 거대한 냉각수로가 어두운 입을 벌리고 있다. 물은 허리까지 차 있고, 수로 벽에는 보수용 사다리가 녹슨 채 걸려 있다. 수로는 폐기물 처리장 아래를 지나 호수 쪽으로 이어진다. 장부의 마지막 행선지 쪽이다.\n\n수문을 거치지 않고도 산업지대를 빠져나갈 수 있다. 다만 출입증이나 전원 같은 건 필요 없는 대신, 손에 쥔 것만으로 버텨야 한다.",
+      [
+        C("밧줄을 걸고 수로를 따라 내려간다.", { t: "밧줄을 사다리에 걸고 한 칸씩 내려선다. 물은 차갑고 바닥은 미끄럽다. 어둠 속에서 밧줄 하나가 허리를 붙잡아 준다. 수로 끝에서 바람이 불어온다.", take: ["rope"], deed: "정문 수문 대신 제련소 냉각수로로 산업지대를 빠져나왔다.", dw: 2, set: { gate_open: 1 }, unlock: ["lake"] }, { items: ["rope"] }),
+        C("손전등을 비추며 물속을 걸어 건넌다.", { t: "손전등 불빛이 물 위를 번쩍인다. 몇 번이나 벽에 어깨를 부딪히며 앞으로 간다. 수로 끝에서 물비린내와 함께 불어오는 바람이 얼굴을 때린다.", hp: -1, san: -1, set: { gate_open: 1 }, unlock: ["lake"], deed: "손전등 하나로 어두운 냉각수로를 걸어 건넜다.", dw: 2 }, { items: ["flashlight"] }),
+        C("민재와 함께 서로를 붙잡고 건넌다.", { t: "민재가 앞에서 벽을 짚고, 당신이 뒤에서 그의 가방끈을 잡는다. 물이 가슴까지 차오를 때 그가 농담을 던진다. “이럴 줄 알았으면 수영을 배워 둘 걸.” 웃음이 수로 벽에 울린다.", san: 1, mark: { warm: 1 }, set: { gate_open: 1 }, unlock: ["lake"], deed: "민재와 서로를 붙잡고 냉각수로를 건넜다.", dw: 2 }, { flags: ["minjae_companion"] }),
+        C("맨몸으로 수로를 헤엄쳐 건넌다.", { t: "차가운 물이 폐를 눌러 온다. 몇 번이나 가라앉을 뻔했는지 모른다. 수로 끝 기슭에 기어오르자 온몸이 떨려 말이 나오지 않는다.", hp: -3, san: -1, set: { gate_open: 1 }, unlock: ["lake"] })
+      ], { chance: 0.2, req: { done: ["ind_s1", "ind_s2"], flags: ["ind_ledger"], notFlags: ["gate_open"] } });
+    EV.push(shelter, coolant);
+    // 경로가 갈리는 단서는 어느 쪽 길이든 끝나면 쓸모를 다한다.
+    const until = (id, a) => { if(G.items[id]) G.items[id].until = a; };
+    until("clue_radio", ["s2_records", "old_s2b"]);
+    ["clue_indmap", "clue_ledger", "clue_powermap"].forEach(i => until(i, ["ind_s4", "ind_s4b"]));
+    ["clue_aptnote", "clue_notice"].forEach(i => until(i, ["city_s3", "city_s2b"]));
+    ["clue_mallflyer", "clue_cableplan", "clue_trailmark", "clue_cabinnote"].forEach(i => until(i, ["mtn_s2", "mtn_s2b"]));
+    until("clue_cablelog", ["mtn_s3", "mtn_s2b"]);
 
     // ---------- ② 파급 : 변주 (같은 이벤트가 지난 결정에 따라 달라진다) ----------
     // 검문소: 호수 등대를 켰는지 깨뜨렸는지에 따라 윤 대위의 첫마디가 달라진다.
