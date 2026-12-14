@@ -58,7 +58,7 @@ function tx(str, rid){
   });
 }
 const stageOf = rid => (S.route || []).indexOf(rid);
-function fresh(){ const route = makeRoute(); return { route, at:{}, started:false, unlocked:{ [route[0]]:1 }, hp:MAX, san:MAX, inv:[], flags:{ ["start_" + route[0]]:1 }, done:{}, seen:{}, log:[], region:null, over:null, day:1, t:START_T, view:"map", pity:{}, marks:{}, deeds:[] }; }
+function fresh(){ const route = makeRoute(); return { route, at:{}, started:false, unlocked:{ [route[0]]:1 }, hp:MAX, san:MAX, inv:[], flags:{ ["start_" + route[0]]:1 }, done:{}, seen:{}, log:[], region:null, over:null, day:1, t:START_T, view:"map", pity:{}, marks:{}, deeds:[], steps:0 }; }
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 const clamp = v => Math.max(0, Math.min(MAX, v));
@@ -75,6 +75,7 @@ function ok(r){
   if(r.items && !r.items.every(i => S.inv.includes(i))) return false;
   if(r.anyItems && !r.anyItems.some(i => S.inv.includes(i))) return false;
   if(r.san && (S.san < r.san[0] || S.san > r.san[1])) return false;
+  if(r.steps && (S.steps || 0) < r.steps) return false;   // n번째 탐험 이후에만 (오프닝 선택이 곧바로가 아니라 조금 뒤에 돌아오게)
   if(r.time && !r.time.includes(todOf(S.t))) return false;
   if(r.day && (S.day < r.day[0] || S.day > r.day[1])) return false;
   if(r.later && !r.later.every(id => S.at && S.at[id] != null && S.at[id] < stageOf(S.region))) return false;   // 앞 사건보다 '뒤에 간 지역'에서만
@@ -293,8 +294,74 @@ function showIntro(){
   const startPg = D.startLines && D.startLines[st0] ? pages(D.startLines[st0]) : [];
   scene({ title: "WASTELAND", art: bunkerArt(), pgs: pages(D.intro).concat(startPg), finish: el => {
     el.innerHTML = `<div class="chips">${items.map(i => `<span class="pos">획득: ${iname(i)}</span>`).join("")}</div><button class="choice" id="ok">눈을 뜬다</button>`;
-    $("#ok").onclick = () => { items.forEach(i => S.inv.push(i)); S.flags.intro = 1; S.t = START_T; addLog("벙커를 나섰다. 1일차."); SND.play("item"); save(); close(); render(); };
+    $("#ok").onclick = () => { items.forEach(i => S.inv.push(i)); S.flags.intro = 1; S.t = START_T; addLog("벙커를 나섰다. 1일차."); SND.play("item"); save(); if(D.prologue) return showPrologue(); close(); render(); };
   } });
+}
+
+// ---------- 오프닝 : 첫 결정 ----------
+// 벙커 문 앞의 첫 선택. 결과가 가방 '내가 한 일'에 손글씨로 적히고, 몇 번 탐험한 뒤 다시 돌아온다.
+function showPrologue(){
+  const P = D.prologue;
+  scene({ title: P.title, art: bunkerArt().replace("벙커</span>", "출입구</span>"), pgs: pages(P.text), finish: el => {
+    el.innerHTML = P.choices.map((c,i) => { const can = ok(c.req); return `<button class="choice" data-i="${i}" ${can?"":"disabled"}><b class="no">${i+1}</b><span><span class="t">${c.text}</span>${can?"":`<span class="hint">${need(c.req)}</span>`}</span></button>`; }).join("");
+    el.querySelectorAll(".choice").forEach(b => b.onclick = () => applyPrologue(P.choices[+b.dataset.i].result, P));
+  } });
+}
+function applyPrologue(r, P){
+  if(r.san) S.san = clamp(S.san + r.san);
+  (r.take||[]).forEach(i => { const k = S.inv.indexOf(i); if(k>=0) S.inv.splice(k,1); });
+  Object.entries(r.mark || {}).forEach(([k, v]) => { S.marks[k] = Math.max(0, Math.min(9, (S.marks[k] || 0) + v)); });
+  if(r.deed) S.deeds.push({ t: r.deed, w: r.dw || 1, d: 1 });
+  Object.assign(S.flags, r.set || {}); Object.keys(r.set || {}).forEach(k => { if(r.set[k] && S.at[k] == null) S.at[k] = 0; });
+  addLog(`[${P.title}] ${r.deed || ""}`); SND.play(r.san < 0 ? "mind" : "heal"); save(); render();
+  scene({ title: P.title, art: bunkerArt().replace("벙커</span>", "출입구</span>"), pgs: pages(r.t), finish: el => {
+    el.innerHTML = chips(r, []) + `<button class="choice" id="next">길을 나선다</button>`;
+    $("#next").onclick = () => { close(); render(); save(); };
+  } });
+  if(r.deed) inkMemo(r.deed, true);
+}
+// 결정이 손글씨 쪽지로 적혀 가방으로 들어가는 연출
+function inkMemo(text, first){
+  const b = $("#btn-inv"); if(!b) return;
+  const el = document.createElement("div"); el.className = "memo" + (first ? " first" : "");
+  el.innerHTML = `<div class="m-cap">${first ? "첫 번째 기록 — 당신이 한 일은 남는다" : "기억이 새겨졌다"}</div><div class="m-line"></div><div class="m-sub">가방 › 내가 한 일</div>`;
+  const line = el.querySelector(".m-line"); let n = 0, T2;
+  const fly = () => {
+    const r = b.getBoundingClientRect(), m = el.getBoundingClientRect();
+    el.style.setProperty("--dx", (r.left + r.width/2 - (m.left + m.width/2)) + "px"); el.style.setProperty("--dy", (r.top + r.height/2 - (m.top + m.height/2)) + "px");
+    el.classList.add("fly"); setTimeout(() => { el.remove(); b.classList.remove("ink"); void b.offsetWidth; b.classList.add("ink"); SND.play("item"); }, 900);
+  };
+  setTimeout(() => {
+    document.body.appendChild(el); void el.offsetWidth; el.classList.add("on");
+    if(REDUCE){ line.textContent = text; return setTimeout(fly, 1800); }
+    T2 = setInterval(() => { n++; line.innerHTML = esc(text.slice(0, n)) + `<i class="pen"></i>`; if(n >= text.length){ clearInterval(T2); line.innerHTML = esc(text) + `<span class="ul"></span>`; setTimeout(fly, first ? 1500 : 900); } }, first ? 60 : 38);
+  }, first ? 900 : 600);
+}
+// ---------- 시간이 흐르는 연출 ----------
+const fmtDur = m => (m >= 60 ? Math.floor(m/60) + "시간 " : "") + (m % 60 ? (m % 60) + "분" : "");
+// 처음 탐험할 때 한 번: 큰 시계가 화면 가운데서 돌아가며 시간이 흐른다는 것을 보여 준다.
+function timeFlowFirst(t0, t1, done){
+  const ov = document.createElement("div"); ov.id = "flow";
+  ov.innerHTML = `<div class="fl-box"><svg viewBox="0 0 64 64"><circle class="face" cx="32" cy="32" r="29"/><g class="ticks"></g><line id="fh" x1="32" y1="32" x2="32" y2="17"/><line id="fm" x1="32" y1="32" x2="32" y2="9"/><circle class="pin" cx="32" cy="32" r="2.4"/></svg><div class="fl-time"></div><div class="fl-cap">시간이 흐른다</div><div class="fl-add">+${fmtDur(t1 - t0)}</div><div class="fl-note">탐험은 시간을 쓴다.<br>해가 지면 길은 더 거칠어지고,<br>흐른 시간은 되돌릴 수 없다.</div></div>`;
+  const g = ov.querySelector(".ticks"); for(let i=0;i<12;i++){ const a = i*Math.PI/6, r1 = i%3 ? 23 : 21, r2 = 26; g.insertAdjacentHTML("beforeend", `<line x1="${(32+Math.sin(a)*r1).toFixed(1)}" y1="${(32-Math.cos(a)*r1).toFixed(1)}" x2="${(32+Math.sin(a)*r2).toFixed(1)}" y2="${(32-Math.cos(a)*r2).toFixed(1)}"/>`); }
+  document.body.appendChild(ov);
+  const hh = ov.querySelector("#fh"), mm = ov.querySelector("#fm"), tm = ov.querySelector(".fl-time");
+  const set = t => { const m = ((t % 1440) + 1440) % 1440; hh.style.transform = `rotate(${(m % 720) / 2}deg)`; mm.style.transform = `rotate(${(m % 60) * 6}deg)`; tm.textContent = clockStr(Math.round(t)); ["dawn","day","dusk","night"].forEach(k => ov.classList.toggle("tod-" + k, k === todOf(t))); };
+  set(t0); let fin = false;
+  const end = () => { if(fin) return; fin = true; ov.classList.add("out"); setTimeout(() => { ov.remove(); done(); }, 450); };
+  ov.onclick = end;
+  const DUR = 2600, st = performance.now();
+  setTimeout(() => ov.classList.add("on"), 20);
+  const step = now => { if(fin) return; const p = Math.min(1, (now - st - 700) / DUR), e = p < 0 ? 0 : (1 - Math.cos(p * Math.PI)) / 2; set(t0 + (t1 - t0) * e); if(p < 1) requestAnimationFrame(step); else setTimeout(end, 1500); };
+  requestAnimationFrame(step); SND.play("open");
+}
+// 이후에는 시계 아래에 '+1시간 30분'이 떠올랐다 사라진다.
+function tagFlow(min){
+  const ck = $("#clock"); if(!ck) return;
+  ck.classList.remove("tick"); void ck.offsetWidth; ck.classList.add("tick");
+  const tg = document.createElement("div"); tg.className = "flowtag"; tg.textContent = "+" + fmtDur(min);
+  document.body.appendChild(tg); const r = ck.getBoundingClientRect(); tg.style.left = (r.left + 16) + "px"; tg.style.top = (r.bottom + 2) + "px";
+  setTimeout(() => tg.remove(), 2000);
 }
 // 시간 흐름: 탐험할 때마다 시계가 간다. 05:00 를 넘기면 새 하루가 시작되고 고정 회복이 있다.
 function advance(min){
@@ -321,6 +388,12 @@ const checkDawn = () => { if(S.dawn && !S.over && S.hp > 0 && S.san > 0){ dawnSc
 // 밤에 길을 걷다 보면 가끔 동행 인물이나 라디오, 꿈 같은 밤 이벤트가 끼어든다.
 function nightPick(){ return todOf(S.t) === "night" ? (D.nights || []).find(n => (n.repeat || !S.done[n.id]) && ok(n.req) && Math.random() < (n.chance == null ? .3 : n.chance) * (D.nightBoost || 1)) : null; }
 function explore(place){
+  S.steps = (S.steps || 0) + 1;
+  const cost = D.timeCost || 90;
+  if(!S.flags.timeSeen && !REDUCE && !navigator.webdriver){ S.flags.timeSeen = 1; save(); return timeFlowFirst(S.t, S.t + cost, () => { exploreCore(place); }); }
+  S.flags.timeSeen = 1; exploreCore(place); tagFlow(cost);
+}
+function exploreCore(place){
   const rid0 = regionOf(place.id);
   S.seen[place.id] = 1;
   const nt = Math.random() < (D.nightEventChance || .25) ? nightPick() : null;
@@ -374,7 +447,8 @@ function choose(e, c, art, cont, rid0){
   const amb = ambient(e, r);
   pruneClues().forEach(nm => amb.push([`다 쓴 단서를 정리했다 · ${nm}`, false]));
   Object.entries(r.mark || {}).forEach(([k, v]) => { S.marks[k] = Math.max(0, Math.min(9, (S.marks[k] || 0) + v)); });   // 결정이 성향으로 쌓인다
-  if(r.deed && !S.deeds.some(d => d.t === r.deed)) S.deeds.push({ t: r.deed, w: r.dw || 1, d: S.day });         // 기록 탭·엔딩 회고에 남는다
+  let freshDeed = null;
+  if(r.deed && !S.deeds.some(d => d.t === r.deed)){ S.deeds.push({ t: r.deed, w: r.dw || 1, d: S.day }); freshDeed = r.deed; }         // 기록 탭·엔딩 회고에 남는다
   Object.assign(S.flags, r.set||{});
   Object.keys(r.set || {}).forEach(k => { if(r.set[k] && S.at[k] == null) S.at[k] = stg; });   // 깃발이 처음 켜진 단계 기록 (req.later 용)
   if((r.unlock||[]).length){ const R = S.route, nx = R[R.indexOf(rid) + 1]; if(nx) S.unlocked[nx] = 1; }   // 지금 지역의 "다음 지역"이 열린다 (순서는 판마다 다름)
@@ -382,6 +456,7 @@ function choose(e, c, art, cont, rid0){
   else if(r.hp > 0 || r.san > 0) SND.play("heal"); else if((r.give||[]).length) SND.play("item");
   addLog(`[${e.title}] ${tx(c.text, rid)}`);
   save();
+  if(freshDeed) inkMemo(freshDeed, false);
   scene({ title: e.title, art, pgs: pages(tx(r.t, rid)), finish: el => {
     el.innerHTML = chips(r, amb) + `<button class="choice" id="next">계속</button>`;
     $("#next").onclick = () => (cont && !r.ending && S.hp > 0 && S.san > 0) ? cont() : afterEvent(r.ending);
