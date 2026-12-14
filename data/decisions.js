@@ -31,7 +31,20 @@
 (function(){
   const G = window.GAME_DATA, rebalance = G.rebalance;
   G.markNames = { warm: "온정", cold: "냉정", order: "질서", truth: "진실" };
-  Object.assign(G.flagHints = G.flagHints || {}, { lamp_broken: "등대의 렌즈를 깨뜨림", black_market: "암시장을 이용함", stole_pass: "통행증을 훔침", city_info: "방송국 기록을 봄" });
+  Object.assign(G.flagHints = G.flagHints || {}, { lamp_broken: "등대의 렌즈를 깨뜨림", black_market: "암시장을 이용함", stole_pass: "통행증을 훔침", city_info: "방송국 기록을 봄", op_gave: "벙커 앞에서 민재를 도움", op_asked: "벙커 앞에서 민재에게 사연을 물음", op_left: "벙커 앞에서 민재를 외면함" });
+
+  // ---------- 오프닝 : 벙커 문 앞의 첫 결정 (민재) ----------
+  // 지급품은 벙커를 나서는 순간 이미 가방에 들어 있다(통조림). 결과는 가방 '내가 한 일'에 손글씨로 적히고, 세 번째 탐험 뒤쯤 다시 돌아온다.
+  G.intro = G.intro.replace(/낮 동안 폐허를 탐험하고[\s\S]*$/, "탐험할 때마다 시간이 흐르고, 흐른 시간은 되돌릴 수 없다.\n\n그리고 이곳에서는, 당신이 한 일이 당신을 기억한다.");
+  G.prologue = {
+    title: "출입구 앞",
+    text: "녹슨 해치를 밀어 올리자 차가운 공기가 쏟아져 들어온다.\n\n계단 맨 위, 벽에 기대앉은 사람이 있다. 해진 작업복에 갈라진 입술. 숨은 붙어 있지만 눈은 거의 감겨 있다. 당신을 발견하자 그가 힘겹게 손을 든다.\n\n“…먹을 것… 조금이라도… 있습니까.”",
+    choices: [
+      { text: "통조림을 건넨다.", req: { items: ["can"] }, result: { t: "그는 두 손으로 통조림을 받아 쥔다. 뚜껑을 따는 손끝이 떨린다.\n\n“…민재입니다. 이름이라도 알려 드리고 싶어서요.”\n\n그가 힘없이 웃는다. 가방이 가벼워진 만큼, 어딘가는 조금 무거워진다.", take: ["can"], san: 1, mark: { warm: 1 }, deed: "벙커 앞에서 쓰러진 청년 민재에게 통조림을 건넸다.", dw: 3, set: { minjae_met: 1, minjae_helped: 1, op_gave: 1 } } },
+      { text: "곁에 앉아 이름과 사정을 묻는다.", result: { t: "“…민재라고 합니다. 병원 쪽에서 왔어요. 거기서 본 걸… 아직은 말할 수가 없네요.”\n\n그는 입을 다문다. 당신은 그 말을 가방 어딘가에 넣어 둔다. 이름만으로도 사람은 더 이상 낯선 사람이 아니다.", mark: { truth: 1 }, deed: "벙커 앞에서 쓰러진 청년 민재의 사연을 먼저 물었다.", dw: 3, set: { minjae_met: 1, op_asked: 1 } } },
+      { text: "눈을 피하고 그대로 지나친다.", result: { t: "발걸음을 서두른다. 등 뒤에서 가느다란 숨소리가 한참을 따라온다.\n\n돌아보지 않았다. 어쩌면 그것이 이 세계에서의 첫 번째 선택이다.", san: -1, mark: { cold: 1 }, deed: "벙커 앞에서 도움을 청하는 청년을 못 본 척 지나쳤다.", dw: 3, set: { minjae_met: 1, minjae_cold: 1, op_left: 1 } } }
+    ]
+  };
 
   const leaf = (r, f) => r.roll ? Object.assign({}, r, { roll: r.roll.map(([w, x]) => [w, leaf(x, f)]) }) : f(r);
   const C = (text, result, req, lock) => ({ text, result, req, lock });
@@ -153,6 +166,23 @@
     ["clue_aptnote", "clue_notice"].forEach(i => until(i, ["city_s3", "city_s2b"]));
     ["clue_mallflyer", "clue_cableplan", "clue_trailmark", "clue_cabinnote"].forEach(i => until(i, ["mtn_s2", "mtn_s2b"]));
     until("clue_cablelog", ["mtn_s3", "mtn_s2b"]);
+
+    // 오프닝 결정이 세 번째 탐험 뒤쯤 돌아온다.
+    const opE = (id, flag, title, text, choices) => E(id, null, title, text, choices, { chance: 0.7, stage: [0, 1], req: { flags: [flag], notFlags: ["op_echoed"], steps: 3 } });
+    EV.push(
+      opE("echo_op_gave", "op_gave", "다시 만난 청년",
+        "폐허의 모퉁이에서 낯익은 얼굴이 손을 흔든다. 벙커 앞에서 통조림을 받아 쥐던 민재다. 그때보다 한결 사람다운 얼굴이다.\n\n“여기서 또 뵙네요. 그때 받은 거… 혼자 삼키기엔 마음에 걸려서요.” 그가 가방에서 낡은 물병을 꺼낸다.",
+        [C("고맙게 받는다.", { t: "민재는 물병을 건네고는 쑥스러운 듯 고개를 숙인다. “갚을 수 있을 때 갚는 게 이 세상에서 제일 어려운 일이더라고요.”\n\n물이 목을 타고 내려간다. 작은 친절이 되돌아오는 감각은 생각보다 오래 남는다.", give: ["water"], san: 1, mark: { warm: 1 }, deed: "민재가 갚으려 내민 물병을 받았다.", dw: 2, set: { op_echoed: 1 } }),
+         C("“먼저 쓰세요.” 사양하고 길을 간다.", { t: "민재는 잠깐 망설이다 물병을 도로 넣는다. “그럼 다음에, 꼭요.”\n\n그가 뒤에서 오래 손을 흔드는 것이 느껴진다.", san: 1, set: { op_echoed: 1 } })]),
+      opE("echo_op_asked", "op_asked", "다시 만난 청년",
+        "무너진 담벼락 아래 낯익은 사람이 앉아 있다. 벙커 앞에서 이름만 주고받았던 민재다. 그는 쓴웃음을 지으며 고개를 든다.\n\n“그때 아무것도 안 주시고 이름만 물으셨죠. 이상하게… 그게 더 기억에 남더라고요.”",
+        [C("병원에서 본 것을 다시 묻는다.", { t: "민재는 한참 침묵하다 낮게 말한다. “이름들이 있었어요. 병원에도, 방송에도, 장부에도… 같은 이름이. ‘관측소’라고.”\n\n그 단어가 가슴 한구석에 걸린다.", san: -1, mark: { truth: 1 }, deed: "민재에게서 ‘관측소’라는 이름을 들었다.", dw: 2, set: { op_echoed: 1 } }),
+         C("더 묻지 않고 자리를 뜬다.", { t: "민재는 고개만 끄덕인다. 말하지 않은 것은 말하지 않은 채로 남는다.", set: { op_echoed: 1 } })]),
+      opE("echo_op_left", "op_left", "다시 마주친 청년",
+        "폐허 한복판에서 발을 끄는 소리가 난다. 민재다. 벙커 앞에서 당신이 못 본 척 지나쳤던 그 청년이다. 걸음이 한결 나아졌지만 당신을 보자 시선이 굳는다.\n\n그는 아무 말도 하지 않는다. 그 침묵이 말보다 무겁다.",
+        [C("먼저 다가가 사과한다.", { t: "“…그때는, 미안했습니다.”\n\n민재는 의외라는 듯 눈을 깜빡이다가 짧게 고개를 끄덕인다. “살아 있으면, 됐죠.” 그 말이 용서에 가장 가까운 말이라는 것을 안다.", san: 1, mark: { warm: 1 }, deed: "외면했던 민재에게 먼저 사과했다.", dw: 2, set: { op_echoed: 1, minjae_cold: 0 } }),
+         C("모르는 척 다시 지나친다.", { t: "두 번째는 더 쉽다. 그것이 가장 불편하다.\n\n등 뒤에서 아무 소리도 나지 않는다. 오히려 그 점이 오래 귀에 남는다.", san: -1, mark: { cold: 1 }, deed: "두 번이나 민재를 모르는 척 지나쳤다.", dw: 2, set: { op_echoed: 1 } })])
+    );
 
     // ---------- ② 파급 : 변주 (같은 이벤트가 지난 결정에 따라 달라진다) ----------
     // 검문소: 호수 등대를 켰는지 깨뜨렸는지에 따라 윤 대위의 첫마디가 달라진다.
