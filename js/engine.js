@@ -1,3 +1,4 @@
+// ===== 게임 엔진: 데이터(data/*.js)를 읽어 동작합니다. 콘텐츠는 data만 고치면 됩니다. =====
 (() => {
 const D = window.GAME_DATA, $ = s => document.querySelector(s);
 const SND = window.Sound || { play(){}, set(){}, on:true };
@@ -12,7 +13,7 @@ const norm = o => {
   if(!o.unlocked) o.unlocked = {};
   if(o.day == null){ o.day = 1; if(o.started && !(o.flags||{}).intro){ o.flags = o.flags || {}; o.flags.intro = 1; } }  // 이전 버전 세이브 호환
   if(o.t == null) o.t = START_T + (o.day - 1) * 1440;
-  o.day = dayOf(o.t); o.view = "map";
+  o.day = dayOf(o.t); o.view = "map"; o.marks = o.marks || {}; o.deeds = o.deeds || [];
   if(!o.pity) o.pity = {};
   if(!o.route){ o.route = ["old","ind","lake","city","mtn"]; o.unlocked.old = 1; o.flags = o.flags || {}; o.flags.start_old = 1; }   // 이전 버전 세이브는 원래 순서 그대로
   if(!o.at) o.at = {};
@@ -57,7 +58,7 @@ function tx(str, rid){
   });
 }
 const stageOf = rid => (S.route || []).indexOf(rid);
-function fresh(){ const route = makeRoute(); return { route, at:{}, started:false, unlocked:{ [route[0]]:1 }, hp:MAX, san:MAX, inv:[], flags:{ ["start_" + route[0]]:1 }, done:{}, seen:{}, log:[], region:null, over:null, day:1, t:START_T, view:"map", pity:{} }; }
+function fresh(){ const route = makeRoute(); return { route, at:{}, started:false, unlocked:{ [route[0]]:1 }, hp:MAX, san:MAX, inv:[], flags:{ ["start_" + route[0]]:1 }, done:{}, seen:{}, log:[], region:null, over:null, day:1, t:START_T, view:"map", pity:{}, marks:{}, deeds:[] }; }
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 const clamp = v => Math.max(0, Math.min(MAX, v));
@@ -68,6 +69,9 @@ function ok(r){
   if(r.flags && !r.flags.every(f => S.flags[f])) return false;
   if(r.notFlags && r.notFlags.some(f => S.flags[f])) return false;
   if(r.done && !r.done.every(e => S.done[e])) return false;
+  if(r.anyFlags && !r.anyFlags.some(f => S.flags[f])) return false;
+  if(r.anyDone && !r.anyDone.some(e => S.done[e])) return false;
+  if(r.marks && !Object.entries(r.marks).every(([k, v]) => { const x = (S.marks && S.marks[k]) || 0; return Array.isArray(v) ? (x >= v[0] && x <= v[1]) : x >= v; })) return false;   // 쌓인 성향(온정·냉정·질서·진실)
   if(r.items && !r.items.every(i => S.inv.includes(i))) return false;
   if(r.anyItems && !r.anyItems.some(i => S.inv.includes(i))) return false;
   if(r.san && (S.san < r.san[0] || S.san > r.san[1])) return false;
@@ -78,8 +82,10 @@ function ok(r){
 }
 function need(r){
   const n = []; if(!r) return "";
+  if(r.lock) return r.lock;   // 지난 결정 때문에 막힌 선택지는 이유를 직접 적어 둔다
   (r.items||[]).forEach(i => n.push(iname(i)));
   (r.flags||[]).forEach(f => n.push((D.flagHints && D.flagHints[f]) || "특정 조건"));
+  Object.entries(r.marks || {}).forEach(([k, v]) => n.push(`${(D.markNames||{})[k] || k}의 기억`));
   if(r.san) n.push(`정신력 ${r.san[0]}~${r.san[1]}일 때`);
   return n.length ? "필요: " + n.join(", ") : "";
 }
@@ -248,6 +254,7 @@ function chips(r, extra){
   (r.give||[]).forEach(i => c.push([(D.items[i].clue ? "단서 획득: " : "획득: ")+iname(i), true]));
   (r.take||[]).forEach(i => c.push(["소모: "+iname(i), false]));
   (r.unlock||[]).forEach(id => c.push(["새 지역 해금: "+D.regions.find(x=>x.id===id).name, true]));
+  Object.entries(r.mark || {}).forEach(([k, v]) => c.push([`${(D.markNames||{})[k] || k} ${v > 0 ? "+" : ""}${v}`, v > 0]));
   (extra||[]).forEach(x => c.push(x));
   return c.length ? `<div class="chips">${c.map(([t,p])=>`<span class="${p?"pos":""}">${t}</span>`).join("")}</div>` : "";
 }
@@ -332,15 +339,17 @@ function explore(place){
 // 이벤트 장면을 보여 준다. cont 가 있으면 결과 뒤에 afterEvent 대신 cont 를 부른다(밤 이벤트용).
 function present(e, art, cont, rid){
   const T_ = t => tx(t, rid);
-  const t = (S.san <= D.lowSan && e.textLow) ? e.textLow : e.text;
+  const vr = (e.variants || []).find(v => ok(v.req)), list = (vr && vr.choices) || e.choices;   // 지난 결정에 따라 같은 사건이 다르게 펼쳐진다
+  let t = (S.san <= D.lowSan && (vr ? vr.textLow : e.textLow)) ? (vr ? vr.textLow : e.textLow) : (vr && vr.text ? vr.text : ((S.san <= D.lowSan && e.textLow) ? e.textLow : e.text));
+  if(vr && vr.pre) t = vr.pre + "\n\n" + t;   // 지난 결정을 짚는 한두 문장이 장면 앞에 붙는다
   const pg = pages(T_(t)), tl = D.todLines && D.todLines[todOf(S.t)];
   if(tl && tl.length && !cont && !e.noTod) pg[0] = tl[Math.floor(Math.random()*tl.length)] + "\n\n" + pg[0];
   scene({ title: e.title, art, pgs: pg, finish: el => {
-    el.innerHTML = e.choices.map((c,i) => {
+    el.innerHTML = list.map((c,i) => {
       const can = ok(c.req);
       return `<button class="choice" data-i="${i}" ${can?"":"disabled"}><b class="no">${i+1}</b><span><span class="t">${T_(c.text)}</span>${can?"":`<span class="hint">${need(c.req)}</span>`}</span></button>`;
     }).join("");
-    el.querySelectorAll(".choice").forEach(b => b.onclick = () => choose(e, e.choices[+b.dataset.i], art, cont, rid));
+    el.querySelectorAll(".choice").forEach(b => b.onclick = () => choose(e, list[+b.dataset.i], art, cont, rid));
   } });
 }
 function choose(e, c, art, cont, rid0){
@@ -364,6 +373,8 @@ function choose(e, c, art, cont, rid0){
   r.give.forEach(i => S.inv.push(i));
   const amb = ambient(e, r);
   pruneClues().forEach(nm => amb.push([`다 쓴 단서를 정리했다 · ${nm}`, false]));
+  Object.entries(r.mark || {}).forEach(([k, v]) => { S.marks[k] = Math.max(0, Math.min(9, (S.marks[k] || 0) + v)); });   // 결정이 성향으로 쌓인다
+  if(r.deed && !S.deeds.some(d => d.t === r.deed)) S.deeds.push({ t: r.deed, w: r.dw || 1, d: S.day });         // 기록 탭·엔딩 회고에 남는다
   Object.assign(S.flags, r.set||{});
   Object.keys(r.set || {}).forEach(k => { if(r.set[k] && S.at[k] == null) S.at[k] = stg; });   // 깃발이 처음 켜진 단계 기록 (req.later 용)
   if((r.unlock||[]).length){ const R = S.route, nx = R[R.indexOf(rid) + 1]; if(nx) S.unlocked[nx] = 1; }   // 지금 지역의 "다음 지역"이 열린다 (순서는 판마다 다름)
@@ -437,6 +448,11 @@ function endArt(id, e, W = innerWidth, H = innerHeight){
   return `background-image:${own ? `url(assets/endings/${id}.jpg),` : ""}url(${D.worldMap});background-size:${own ? "cover," : ""}${z*100}% auto;background-position:${own ? "center," : ""}${px}% ${py}%;background-repeat:no-repeat`;
 }
 const paras = t => pages(t).map(x => `<p>${esc(x).replace(/\n/g,"<br>")}</p>`).join("");
+// 엔딩 회고: 이번 판에서 가장 무거웠던 결정 세 가지
+function recap(){
+  const top = S.deeds.map((d, i) => [d, i]).sort((a, b) => (b[0].w - a[0].w) || (b[1] - a[1])).slice(0, 3).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  return top.length ? `<div class="e-sep e-dsep">당신이 내린 결정</div><div class="e-deeds">${top.map(d => `<p>${esc(d.t)}</p>`).join("")}</div>` : "";
+}
 function endScreen(id, isNew, got){
   const e = D.endings[id] || D.endings.death; id = D.endings[id] ? id : "death";
   const ids = Object.keys(D.endings), total = ids.length, no = ids.indexOf(id) + 1, old = $("#ending"); if(old) old.remove();
@@ -448,13 +464,14 @@ function endScreen(id, isNew, got){
     <h1>${e.title}</h1><div class="e-rule"></div>
     <div class="e-text">${paras(e.text)}</div>
     ${e.epilogue ? `<div class="e-sep">후일담</div><div class="e-epi">${paras(e.epilogue)}</div>` : ""}
+    ${recap()}
     <div class="e-stats"><div><small>도달</small><b>${S.day}일차</b></div><div><small>체력</small><b>${S.hp}</b></div><div><small>정신력</small><b>${S.san}</b></div><div><small>수집한 엔딩</small><b>${got} / ${total}</b></div></div>
     <div class="e-actions"><button id="e-copy">결과 복사</button><button id="e-rec">엔딩 기록</button><button id="e-again" class="main">처음부터 다시 시작</button></div>
     <small id="e-msg" role="status"></small>
   </div></div><div class="e-skip">화면을 누르거나 Enter 로 건너뛰기</div>`;
   document.body.appendChild(el);
   // 한 줄씩 나타나게 하되, 전체 연출은 8초 안쪽으로 끝낸다.
-  const seq = [...el.querySelectorAll(".e-kicker, h1, .e-rule, .e-text p, .e-sep, .e-epi p, .e-stats, .e-actions")], step = Math.min(1.1, 7 / seq.length);
+  const seq = [...el.querySelectorAll(".e-kicker, h1, .e-rule, .e-text p, .e-sep, .e-epi p, .e-deeds p, .e-stats, .e-actions")], step = Math.min(1.1, 7 / seq.length);
   seq.forEach((n, k) => { n.classList.add("e-seq"); n.style.setProperty("--d", (k * step + .5) + "s"); });
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const finish = () => { el.classList.add("skip", "done"); const b = $("#e-again"); if(b && document.activeElement === el) b.focus({ preventScroll:true }); };
@@ -577,7 +594,9 @@ function showBag(){
     ? `<div class="detail"><div><strong>${it.name}</strong><small>${it.desc}</small></div>${it.use ? `<button id="use">사용</button>` : ""}${it.craft && S.inv.filter(x => x === bagSel).length >= it.craft.need ? `<button id="craft">${it.craft.label}</button>` : ""}</div>`
     : `<div class="detail"><small>가방이 비어 있다. 탐험에서 쓸 만한 물건을 찾아보자.</small></div>`;
   const noteHTML = `<div class="notes"><h3>수첩</h3>${notes.length ? notes.map(id => `<button class="note" data-note="${id}"><span class="ic">${itemIcon(id)}</span><span class="nm">${D.items[id].name}</span><em>읽기</em></button>`).join("") : `<p class="empty">아직 적어 둔 단서가 없다.</p>`}</div>`;
-  show(`<h2>가방 <small class="cnt">${S.inv.length - notes.length}개</small></h2><div class="grid">${slots}</div>${detail}${noteHTML}<button class="choice" id="x">닫기</button>`, "bag");
+  const mk = ["warm","cold","order","truth"].map(k => `<span class="mk"><em>${(D.markNames||{})[k]}</em>${"●".repeat(Math.min(5, S.marks[k] || 0))}${"○".repeat(Math.max(0, 5 - (S.marks[k] || 0)))}</span>`).join("");
+  const deedHTML = `<div class="deeds"><h3>내가 한 일</h3>${S.deeds.length ? `<div class="mks">${mk}</div>` + S.deeds.slice(-10).reverse().map(d => `<p>· ${esc(d.t)}</p>`).join("") : `<p class="empty">아직 적을 것이 없다.</p>`}</div>`;
+  show(`<h2>가방 <small class="cnt">${S.inv.length - notes.length}개</small></h2><div class="grid">${slots}</div>${detail}${noteHTML}${deedHTML}<button class="choice" id="x">닫기</button>`, "bag");
   $("#x").onclick = close;
   document.querySelectorAll(".note").forEach(b => b.onclick = () => showClue(b.dataset.note));
   document.querySelectorAll(".slot.full").forEach(b => b.onclick = () => { bagSel = b.dataset.id; showBag(); });
